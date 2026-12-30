@@ -60,7 +60,7 @@ test('only a verified Alma thread can be opened', async () => {
 test('manifest, page, activation and disposal use only the expected capabilities', async () => {
   const manifest = JSON.parse(readFileSync(new URL('../plugin/manifest.json',import.meta.url)));
   assert.equal(manifest.id,'alma-session-hub');
-  assert.equal(manifest.version,'0.1.0');
+  assert.equal(manifest.version,'0.1.1');
   assert.deepEqual(manifest.contributes.tools.map(t=>t.id),['find']);
   let html, tool, count=0;
   const disposable = {dispose(){count++}};

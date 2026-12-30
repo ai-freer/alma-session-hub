@@ -1,4 +1,4 @@
-# Alma Session Hub 0.1.0
+# Alma Session Hub 0.1.1
 
 在 Alma 输入框下方打开「会话中心」，按项目、Agent、标题或 ID 查找本机对话。同一个 Alma Thread 下的 ACP 分段可以展开查看。单独启动的任务保留自己的入口，即使在同一个目录工作。
 
@@ -11,6 +11,8 @@
 ```
 
 重启 Alma 后在 Settings → Plugins 检查 Alma Session Hub 是否已启用。安装会把插件和 Skill 放入 `~/.config/alma/plugins/alma-session-hub` 和 `~/.config/alma/skills/alma-session-hub`。安装器不会启用插件、重启应用或改动已有的同名分叉。重复安装同一版本无需覆盖。
+
+从 v0.1.0 升级时，先用旧版安装器卸载原版，再运行新版安装器。
 
 如需卸载，保留解压包，在原目录执行以下命令，之后重启 Alma。遇到被编辑的文件时安装器会停止，以便保留修改。
 
@@ -50,4 +52,8 @@ node --test tests/*.mjs
 
 ## 许可
 
-[MIT](LICENSE)。本项目由社区独立维护。
+自 v0.1.1 起，本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。
+
+这是源码可见许可。第 2 条规定了对 Anthropic 及相关主体的排除范围，独立用户选择工具的条件见第 2(c) 条。插件仍支持管理 Claude 会话。再分发时请保留完整许可证。
+
+v0.1.0 发布时采用 MIT 许可。

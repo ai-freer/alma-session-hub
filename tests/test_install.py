@@ -15,7 +15,11 @@ class Package(unittest.TestCase):
     def test_install(self):
         self.cli('install')
         self.assertEqual(json.loads((self.plugin/'manifest.json').read_text())['id'],self.plugin.name)
-        self.assertEqual({p.name for p in self.plugin.iterdir()},{'main.mjs','panel.html','manifest.json','inventory.py'})
+        self.assertEqual({p.name for p in self.plugin.iterdir()},{'main.mjs','panel.html','manifest.json','inventory.py','LICENSE'})
+        license_text=(ROOT/'LICENSE').read_bytes()
+        self.assertIn(b'SPDX-License-Identifier: LicenseRef-MITNC-1.0',license_text)
+        for target in (self.plugin,self.skill):
+            self.assertEqual((target/'LICENSE').read_bytes(),license_text)
         skill=(self.skill/'SKILL.md').read_text()
         for s in ['plugin--alma-session-hub--find','Thread','Herdr','不发送','归档']:
             self.assertIn(s,skill)

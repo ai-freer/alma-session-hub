@@ -22,6 +22,7 @@ def install(action):
         if folder.resolve()!=folder:
             raise SystemExit('目标目录包含链接，未操作。')
         payload={n:(HERE/name/n).read_bytes() for n in names}
+        payload['LICENSE']=(HERE/'LICENSE').read_bytes()
         if folder.exists():
             if not identical(folder,payload):
                 raise SystemExit('已有同名目录或文件被改动，未操作。')
