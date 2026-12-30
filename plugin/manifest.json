@@ -1,0 +1,16 @@
+{
+  "id": "alma-session-hub",
+  "name": "Alma Session Hub",
+  "version": "0.1.0",
+  "description": "按项目、Agent 和关键词查找本机会话，返回原聊天或复制恢复指令。",
+  "author": "Local",
+  "main": "main.mjs",
+  "engines": { "alma": ">=0.1.0" },
+  "type": ["ui", "tool"],
+  "permissions": ["filesystem:read", "process:spawn", "ui:webview", "clipboard:write", "tools:register", "network:localhost"],
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "commands": [{"id":"open", "title":"会话中心 · 检索本机会话", "category":"Alma Session Hub"}],
+    "tools": [{"id":"find", "name":"检索本机会话", "description":"只读查找本机项目的会话元数据。"}]
+  }
+}

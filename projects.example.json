@@ -1,0 +1,15 @@
+{
+  "projects": [
+    {
+      "id": "sample-studio",
+      "name": "示例项目",
+      "roots": ["~/Projects/sample-studio", "~/Documents/sample-notes", "~/Worktrees/sample-preview"],
+      "bindings": {
+        "alma": ["example_workspace_id"],
+        "codex": ["example_project_id"],
+        "agy": ["example_project_id"],
+        "claude": ["example_space_id"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会话中心</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg:var(--alma-background,Canvas);
+  --fg:var(--alma-foreground,CanvasText);
+  --soft:color-mix(in srgb,var(--fg) 65%,var(--bg));
+  --line:var(--alma-border,color-mix(in srgb,var(--fg) 15%,var(--bg)));
+  --tint:color-mix(in srgb,var(--fg) 5%,var(--bg));
+  --accent:var(--alma-primary,light-dark(#126553,#71dfc3));
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.55 system-ui,sans-serif; overflow-wrap:anywhere }
+header, footer { position:sticky; background:var(--bg); z-index:1; padding:12px 14px }
+header { top:0; border-bottom:1px solid var(--line) }
+footer { bottom:0; border-top:1px solid var(--line); color:var(--soft); font-size:12px }
+.row { display:flex; align-items:center; gap:7px; flex-wrap:wrap }
+h1 { font-size:16px; font-weight:650; margin:0 auto 0 0 }
+form { margin:10px 0 7px }
+button,input,select,textarea { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:6px 9px; min-width:0 }
+input { flex:1 1 110px }
+select { flex:1 1 112px; text-overflow:ellipsis }
+#agent { flex:1 1 88px }
+button,summary { cursor:pointer }
+button:hover, summary:hover { color:var(--accent); background:var(--tint) }
+button:disabled { opacity:.6; cursor:wait }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+button.primary { background:var(--accent); color:var(--alma-primary-foreground,light-dark(white,#0d241e)); border-color:transparent }
+button.primary:hover { filter:brightness(1.12) }
+#status, #warning { margin:8px 0 0; font-size:12px; color:var(--soft) }
+#warning { color:var(--alma-destructive,light-dark(#924c10,#ffbf85)) }
+#warning:empty { display:none }
+main { padding:0 14px }
+article { padding:13px 0; border-bottom:1px solid var(--line) }
+article:last-child { border:0 }
+h2 { font-size:14px; font-weight:600; margin:5px 0 3px; line-height:1.45 }
+.meta,summary,code { color:var(--soft); font-size:12px; font-variant-numeric:tabular-nums }
+.meta { gap:5px }
+time { margin-left:auto }
+.badge { font-weight:650; color:color-mix(in srgb,var(--brand) 70%,var(--fg)); padding:1px 6px; background:color-mix(in srgb,var(--brand) 11%,var(--bg)); border-radius:5px }
+.alma { --brand:var(--accent) }
+.codex { --brand:light-dark(#205ec1,#86bcff) }
+.agy { --brand:light-dark(#8248a1,#dfadff) }
+.claude { --brand:light-dark(#ab4523,#ffad82) }
+.actions { margin-top:7px; font-size:12px }
+.actions button { padding:4px 8px }
+.action { color:var(--accent); border-color:color-mix(in srgb,var(--accent) 35%,var(--bg)) }
+code { margin-right:auto; max-width:100%; user-select:all }
+details { margin-top:8px }
+summary { width:fit-content }
+.segment { border-left:2px solid var(--line); padding-left:10px; margin:10px 0 0 4px }
+#more { width:100%; margin-bottom:12px }
+textarea { width:100%; resize:vertical; font-family:monospace; user-select:all }
+@media(max-width:255px) { header,footer,main { padding-inline:9px } header { position:static } }
+</style>
+<header>
+  <div class="row"><h1>会话中心</h1><button id="reset">重置</button><button id="refresh">刷新</button></div>
+  <form class="row" id="search">
+    <input id="query" type="search" maxlength="256" autocomplete="off" aria-label="搜索会话" placeholder="标题、项目或 ID">
+    <button class="primary">搜索</button>
+  </form>
+  <div class="row">
+    <select id="project" aria-label="项目"><option value="">全部项目</option></select>
+    <select id="agent" aria-label="Agent">
+      <option value="">全部 Agent</option><option value="alma">Alma</option><option value="codex">Codex</option>
+      <option value="agy">AGY</option><option value="claude">Claude</option>
+    </select>
+  </div>
+  <div id="status" role="status"></div>
+  <div id="warning"></div>
+</header>
+<main><div id="list"></div><button id="more" hidden>显示更多</button></main>
+<footer>
+  <div id="notice" role="status">恢复指令仅供复制，请在原项目目录手动运行。</div>
+  <textarea hidden id="manual" readonly rows="2" aria-label="手动复制"></textarea>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const names = {alma:'Alma',codex:'Codex',agy:'AGY',claude:'Claude'};
+const modes = {cli:'CLI',gateway:'Gateway',desktop:'Desktop',alma:'',unknown:''};
+const client = Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+let request = 0, limit = 60, lastFind = 0, lastOpen = 0;
+function el(tag,text,cls) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function button(text,fn) {
+  const node = el('button',text);
+  node.onclick = fn;
+  return node;
+}
+function notify(text) {
+  $('manual').hidden = true;
+  $('notice').textContent = text;
+}
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notify(text.includes(' ') ? '已复制恢复指令，请在原项目目录手动运行。' : '已复制会话 ID。');
+  } catch {
+    notify('请选择下方文字并手动复制。');
+    $('manual').hidden = false;
+    $('manual').value = text;
+    $('manual').select();
+  }
+}
+function openThread(id) {
+  notify('正在核对原聊天…');
+  lastOpen = ++request;
+  alma.postMessage({type:'open',client,request,id});
+}
+function entry(row,segment=false) {
+  const node = el(segment?'div':'article','',segment?'segment':'');
+  const meta = el('div','','row meta');
+  meta.append(el('span',names[row.agent],'badge '+row.agent));
+  if (modes[row.mode]) meta.append(el('span',modes[row.mode]));
+  if (segment && row.latest) meta.append(el('span','最近创建'));
+  if (row.archived) meta.append(el('span','已归档'));
+  meta.append(el('time',row.when || '时间未知'));
+  node.append(meta);
+  if (!segment) node.append(el('h2',row.title || '未命名会话'),el('div',row.project || '未归属','meta'));
+  const actions = el('div','','row actions');
+  const shortId = el('code',row.id.length>14 ? row.id.slice(0,8)+'…'+row.id.slice(-4) : row.id);
+  shortId.title = row.id + (row.previousId ? '\n上一分段 · '+row.previousId : '');
+  actions.append(shortId,button('复制 ID',()=>copy(row.id)));
+  let action;
+  if (row.agent==='alma' && row.mode==='alma') action = button('回到聊天',()=>openThread(row.id));
+  else if (row.copy!==row.id) {
+    action = button('复制恢复指令',()=>copy(row.copy));
+    action.title = row.copy;
+  }
+  if (action) { action.className='action'; actions.append(action); }
+  node.append(actions);
+  if (row.segments?.length) {
+    const details = el('details','');
+    const agents = [...new Set(row.segments.map(s=>names[s.agent]))].join(' · ');
+    details.append(el('summary',row.segments.length+' 个分段 · '+agents));
+    details.ontoggle = ()=>{
+      if (details.open && details.childElementCount===1)
+        details.append(...row.segments.map(s=>entry(s,true)));
+    };
+    node.append(details);
+  }
+  return node;
+}
+function search(more=false) {
+  if (!more) { limit=60; window.scrollTo(0,0); $('list').replaceChildren(); }
+  $('more').hidden = true;
+  $('warning').textContent = '';
+  $('status').textContent = '正在读取本机会话…';
+  lastFind = ++request;
+  alma.postMessage({type:'find',client,request,limit,query:$('query').value.trim(),
+    projectId:$('project').value || undefined,agent:$('agent').value || undefined});
+}
+alma.onMessage(reply=>{
+  if (!reply || reply.client!==client) return;
+  if (reply.type==='open' && reply.request===lastOpen)
+    return notify(reply.error || '已请求打开原聊天。');
+  if (reply.type!=='find' || reply.request!==lastFind) return;
+  if (reply.error) { $('status').textContent=reply.error; return; }
+  const project = $('project').value;
+  $('project').replaceChildren(new Option('全部项目',''),...reply.projects.map(p=>new Option(p.project,p.projectId)));
+  $('project').value = project;
+  $('list').replaceChildren(...reply.items.map(row=>entry(row)));
+  const count = reply.items.length;
+  const more = count<reply.total;
+  $('status').textContent = !count ? '没有匹配的会话，请调整筛选条件。' :
+    (more ? '显示 '+count+' / '+reply.total+' 条' : '共 '+count+' 条')+' · 最近更新优先';
+  if (reply.warnings) $('warning').textContent='部分来源读取异常，结果可能不完整。';
+  $('more').hidden = !more || limit>=2000;
+  if (more && limit>=2000) $('status').textContent+=' · 请缩小检索范围';
+});
+$('search').onsubmit = e=>{e.preventDefault(); search()};
+$('reset').onclick = ()=>{ $('query').value=$('project').value=$('agent').value=''; search() };
+$('refresh').onclick = $('agent').onchange = $('project').onchange = ()=>search();
+$('more').onclick = ()=>{ limit=Math.min(2000,limit+100); search(true) };
+search();
+</script>
+</html>
